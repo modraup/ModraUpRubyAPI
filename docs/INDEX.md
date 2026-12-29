@@ -1,6 +1,6 @@
 # ModraUp Ruby API Reference
 
-2408 entries.
+2414 entries.
 
 ## `(top-level)`
 
@@ -1015,7 +1015,7 @@ Application entry points for accessing the active model, reading version informa
 - `ModraUp.template_dir` — Template directory. When hosted, it is located at +Templates+ under the application data directory.
 - `ModraUp.fix_shadow_strings?` — Enhance face offsetting to reduce shadow stripe artifacts. Only affects polygon offsetting when there is no true shadow channel.
 - `ModraUp.fix_shadow_strings=` — Toggle Shadow Stripes Correction.
-- `ModraUp.install_from_archive` `OS3D` — Unzip the archive (either .rbz or .zip) to the Plugins directory and save the installation record. On restart, load the top-level entry. A default warning for third-party extensions will pop up; if the user cancels, throw {Interrupt}. If there is no host, return false.
+- `ModraUp.install_from_archive` `OS3D` — Unzip the archive (either .rbz or .zip) to the Plugins directory and save the installation record. On restart, load the top-level entry. A default warning for third-party extensions will pop up; if the user cancels, throw {Interrupt}. If there is no host, return false. ModraUp also takes JS plugin packages, +.mujs+ (top-level folders with a +manifest.json+, no top-level +.rb+); see {ModraUp::LocalExtensionManager.load_js_packages}.
 - `ModraUp.register_importer` — Register the {ModraUp::Importer}. Afterward, the "Open / Import" dialog will display its file filter, and {ModraUp.open_file} will call the +load_file+ method when it corresponds to the extension.
 - `ModraUp.send_action` — Trigger an action. The string can include or exclude a trailing colon. Recognized actions: +showRubyPanel:+ (host console), standard views / zoom / perspective, built-in tools, +editUndo:+ / +editRedo:+,
 - `ModraUp.display_name_from_action` — Replace the {ModraUp.send_action} string with a short name. Remove the trailing colon from unknown names and return them unchanged.
@@ -1550,7 +1550,7 @@ Base class for model objects. Subclasses that can be drawn are {ModraUp::Drawing
 - `ModraUp::Entity#attribute_dictionary` — Retrieve an attribute dictionary by name. If none exists, return `nil`; if `create` is true, create an empty dictionary. `{ModraUp::Loop}` / `{ModraUp::EdgeUse}` / `{ModraUp::Curve}` always return `nil`.
 - `ModraUp::Entity#valid?` — Returns true if the entity is valid, meaning it has not been deleted from the model. Revoked entities are false; even if new geometry is drawn occupying its original position, this object remains an invalid entity (still false). Repeating the action to restore it makes it valid again.
 - `ModraUp::Entity#deleted?` — Opposite of {#valid?}.
-- `ModraUp::Entity#set_attribute` — Write attribute values. Materials, groups, component instances, faces, and edges are supported. When +dict_name+ and +key+ are Symbols, they are converted to strings. The type of data written is the same type that will be read back.
+- `ModraUp::Entity#set_attribute` — Write attribute values. Materials, groups, component instances, faces, edges, construction points, construction lines, dimensions, section planes, and texts are supported. When +dict_name+ and +key+ are Symbols, they are converted to strings. The type of data written is the same type that will be read back.
 - `ModraUp::Entity#get_attribute` — Read the attribute. If +dict_name+ and +key+ are Symbols, convert them to strings (similar to SketchUp). If the dictionary or key does not exist, return +default+. The return value type is the same as what is written by {#set_attribute}.
 - `ModraUp::Entity#delete_attribute` — Delete a key, or delete the entire dictionary when the key is omitted.
 
@@ -1753,11 +1753,12 @@ Asynchronous HTTP request. {Request#start} takes an optional block that is calle
 - `ModraUp::Http::Request#set_upload_progress_callback` — Upload progress.
 - `ModraUp::Http::Request#start` — Start the request. Returns false if already in progress or URL is empty. Do not call {#cancel} from the callback.
 
-## `ModraUp::Http::Response`
+## `ModraUp::Http::Response` · OS3D
 
 Server response. Only within the block passed to {ModraUp::Http::Request#start} will the response be available in the callback. Do not call {ModraUp::Http::Request#cancel} within the callback.
 
 - `ModraUp::Http::Response#body` — Response body. Encoding is determined by the charset in +Content-Type+; otherwise, it defaults to +Encoding::ASCII_8BIT+.
+- `ModraUp::Http::Response#write_body` `OS3D` — Writes the body to a file, byte for byte, replacing the file. Use it for images and
 - `ModraUp::Http::Response#headers` — Headers returned by the server.
 - `ModraUp::Http::Response#status_code` — HTTP status code (rfc2616).
 
@@ -1992,6 +1993,9 @@ The underlying interface used by the host "Extension Manager" dialog: read the l
 - `ModraUp::LocalExtensionManager.save_preferences` `OS3D` — Write back the modified preferences (including extension enabled status) to the preference file immediately, performing an atomic replacement of the entire file.
 - `ModraUp::LocalExtensionManager.inventory_json` `OS3D` — A JSON array listing installed extensions in the Plugins directory, with each item containing +id+, +name+, +loaders+ (top-level entry scripts, relative to the Plugins directory), +removable+, and +reason+ explaining why it cannot be uninstalled. When there is no host, it is +"[]"+.
 - `ModraUp::LocalExtensionManager.uninstall` `OS3D` — Remove the files of an installed extension package based on the +id+ from {inventory_json}. The loaded code will only disappear after a restart.
+- `ModraUp::LocalExtensionManager.js_extensions_json` `OS3D` — The extensions that JS plugin packages in the Plugins directory registered, as a JSON array. Each item has +key+ (where its enabled state is kept in the preferences, in +LocalExtensionStates+ with Ruby extensions), +dir+ (the package's folder), +package+, +name+, +description+, +version+, +creator+, +copyright+, +load_on_start+ (its state in this session) and +loaded+. +"[]"+ without JS plugins.
+- `ModraUp::LocalExtensionManager.load_js_packages` `OS3D` — Load these JS plugin package folders, installed in the Plugins directory since the start (by +.mujs+). A package tried already in this session, loaded or not, stays as it is; see {ModraUp::LocalExtensionManager.js_packages_tried}. Folders that are no package (no +manifest.json+, a name starting with +.+, or a +.rb+ of the same name beside it) are ignored and are no problem. Returns the problems found this time, each starting with its package's folder name and +": "+; an empty array when there were none.
+- `ModraUp::LocalExtensionManager.js_packages_tried` `OS3D` — The JS plugin package folders tried in this session, loaded or not, as canonical absolute paths. A reinstalled one takes effect after a restart.
 
 ## `ModraUp::Loop` · `< ModraUp::Entity`
 
@@ -2100,6 +2104,7 @@ An open model document. Obtain it from {ModraUp.active_model}. Direct constructi
 - `ModraUp::Model#add_observer` — Register a {ModraUp::ModelObserver}. Adding the same object a second time returns false. Transactions, group paths, saving, and component placement will dispatch corresponding callbacks.
 - `ModraUp::Model#remove_observer` — Remove the model observer.
 - `ModraUp::Model#start_operation` — Start a reversible operation. Should be paired with {#commit_operation} or {#abort_operation}. +disable_ui+ disables refreshing; +next_transparent+ / +transparent+ merge adjacent operations into a single undo step.
+- `ModraUp::Model#start_background_operation` `OS3D` — Opens an operation that adds no undo step. Use it to fill in content the model already
 - `ModraUp::Model#commit_operation` — Commit the current operation.
 - `ModraUp::Model#abort_operation` — Abort the current operation and rollback.
 - `ModraUp::Model#definitions` — Component definition table.
@@ -2151,6 +2156,7 @@ An open model document. Obtain it from {ModraUp.active_model}. Direct constructi
 - `ModraUp::Model#mipmapping=`
 - `ModraUp::Model#save_thumbnail`
 - `ModraUp::Model#place_component`
+- `ModraUp::Model#preview_instance` — ModraUp extension (not in SketchUp). While parameters are being edited, shows other shapes in place of a group or component:
 - `ModraUp::Model#import` — Import files into the current model by file extension. DWG/DXF files are automatically placed, while SKP/OSK3D files enter the component placement tool.
 - `ModraUp::Model#inspect` — Returns a string of the form +#<Sketchup::Model:0x...>+, omitting instance variables.
 - `ModraUp::Model#overlays` — The layer manager for overlay layers in this model.
@@ -2189,7 +2195,7 @@ Model Observer. Registered with {ModraUp::Model#add_observer}.
 - `ModraUp::ModelObserver#onTransactionRedo` — Called when a redo operation is successful.
 - `ModraUp::ModelObserver#onActivePathChanged` — Called when entering or exiting an edit path.
 - `ModraUp::ModelObserver#onDeleteModel` — Called before the current document is replaced (new/open).
-- `ModraUp::ModelObserver#onPlaceComponent` — Called after {ModraUp::Entities#add_instance} places an instance.
+- `ModraUp::ModelObserver#onPlaceComponent` — Called after a component instance is placed.
 - `ModraUp::ModelObserver#onPreSaveModel` — Called before saving begins.
 - `ModraUp::ModelObserver#onSaveModel` — Called after a successful save.
 - `ModraUp::ModelObserver#onPostSaveModel` — Called after the save process completes.
@@ -2520,7 +2526,7 @@ The current selection. Includes Enumerable. Clearing the selection triggers the 
 - `ModraUp::Selection#include?` — Does the drawing element belong to the selection set.
 - `ModraUp::Selection#contains?` — Alias for {#include?}.
 - `ModraUp::Selection#add` — Add to Selection (parameters can also be an array). Returns the new count.
-- `ModraUp::Selection#remove` — Remove from selection. Returns the new count.
+- `ModraUp::Selection#remove` — Remove from selection. Returns the new count. A deleted entity (one undo left in the selection, for instance) is removed as well, without an error.
 - `ModraUp::Selection#toggle` — Toggle the members in the selection set.
 - `ModraUp::Selection#clear` — Clear the selection. Observers receive +onSelectionCleared+, not Bulk.
 - `ModraUp::Selection#invert` — Inverts the selection in the current {ModraUp::Model#active_entities}.
